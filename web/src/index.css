@@ -796,3 +796,16 @@ img, video, canvas { max-width: 100%; }
     font-size: 0.85rem;
   }
 }
+
+/* iOS zooms the page when a focused field's text is under 16px, and the bars move
+   off screen. Touch screens only; larger fields keep their size. */
+@layer base {
+  @media (pointer: coarse) {
+    input, select, textarea { font-size: max(16px, 1rem); }
+  }
+}
+@media (pointer: coarse) {
+  :is(input, select, textarea):is(.text-xs, .text-sm, [class*="text-[0."]),
+  .lang-select,
+  .card-form__field :is(input, textarea) { font-size: max(16px, 1rem); }
+}
