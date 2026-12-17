@@ -1,5 +1,6 @@
 import {
   resolveInstagramUrl,
+  splitPrivateFields,
   resolveTelegramUrl,
   resolveWhatsAppUrl,
   type BusinessCard,
@@ -9,10 +10,13 @@ import { useI18n } from '../lib/i18n';
 type CardPreviewProps = {
   card: BusinessCard;
   views?: number | null;
+  saves?: number | null;
 };
 
-export function CardPreview({ card, views }: CardPreviewProps) {
+export function CardPreview({ card: fullCard, views, saves }: CardPreviewProps) {
   const { t } = useI18n();
+  // Preview what visitors see: hidden fields are left out.
+  const card = splitPrivateFields(fullCard).publicCard;
   const igUrl = resolveInstagramUrl(card.instagram);
   const waUrl = resolveWhatsAppUrl(card.whatsapp);
   const tgUrl = resolveTelegramUrl(card.telegram);
@@ -91,6 +95,7 @@ export function CardPreview({ card, views }: CardPreviewProps) {
       {typeof views === 'number' ? (
         <p className="card-surface__views" aria-live="polite">
           {t.preview.views(views)}
+          {typeof saves === 'number' ? ` · ${t.preview.saves(saves)}` : ''}
         </p>
       ) : null}
     </article>

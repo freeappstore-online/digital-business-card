@@ -4,6 +4,19 @@ import { MAX_PHOTO_DATA_URL_LENGTH } from './photo';
 
 export const CARDS_COLLECTION = 'cards';
 
+/** Fields an owner may hide from the public card and vCard. */
+export const HIDEABLE_FIELDS = [
+  'email',
+  'phone',
+  'website',
+  'location',
+  'whatsapp',
+  'wechat',
+  'telegram',
+] as const;
+
+export type HideableField = (typeof HIDEABLE_FIELDS)[number];
+
 export type BusinessCard = {
   displayName: string;
   headline: string;
@@ -21,6 +34,8 @@ export type BusinessCard = {
   whatsapp: string;
   wechat: string;
   telegram: string;
+  /** Fields hidden from the public card. Their values are never stored in the public document. */
+  hidden: HideableField[];
 };
 
 export type CardDocument = BusinessCard & { id: string };
@@ -42,6 +57,7 @@ export const EMPTY_CARD: BusinessCard = {
   whatsapp: '',
   wechat: '',
   telegram: '',
+  hidden: [],
 };
 
 const MAX_BIO = 500;
@@ -53,6 +69,14 @@ export function cardsCollection(app: FreeAppStore) {
 
 export function viewsCounterKey(cardId: string): string {
   return `card-views:${cardId}`;
+}
+
+export function savesCounterKey(cardId: string): string {
+  return `card-saves:${cardId}`;
+}
+
+export function privateFieldsKey(cardId: string): string {
+  return `card-private:${cardId}`;
 }
 
 export function publicCardPath(cardId: string): string {
@@ -84,7 +108,40 @@ export function normalizeCard(input: Partial<BusinessCard>): BusinessCard {
     whatsapp: trim(input.whatsapp, 200),
     wechat: trim(input.wechat, 64),
     telegram: trim(input.telegram, 200),
+    hidden: normalizeHidden(input.hidden),
   };
+}
+
+function normalizeHidden(value: unknown): HideableField[] {
+  if (!Array.isArray(value)) return [];
+  return HIDEABLE_FIELDS.filter((field) => value.includes(field));
+}
+
+export type PrivateFields = Partial<Record<HideableField, string>>;
+
+/** Split a card into the public document and the owner-only values of hidden fields. */
+export function splitPrivateFields(card: BusinessCard): {
+  publicCard: BusinessCard;
+  privateFields: PrivateFields;
+} {
+  const publicCard: BusinessCard = { ...card };
+  const privateFields: PrivateFields = {};
+  for (const field of card.hidden) {
+    if (card[field]) privateFields[field] = card[field];
+    publicCard[field] = '';
+  }
+  return { publicCard, privateFields };
+}
+
+/** Re-attach owner-only values to a public document. */
+export function mergePrivateFields(card: BusinessCard, privateFields: PrivateFields | null): BusinessCard {
+  if (!privateFields) return card;
+  const merged: BusinessCard = { ...card };
+  for (const field of card.hidden) {
+    const value = privateFields[field];
+    if (typeof value === 'string') merged[field] = value;
+  }
+  return merged;
 }
 
 export function resolveInstagramUrl(value: string): string | null {

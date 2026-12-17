@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import type { BusinessCard } from '../lib/card';
+import { HIDEABLE_FIELDS, type BusinessCard, type HideableField } from '../lib/card';
 import { useI18n } from '../lib/i18n';
 import { compressProfilePhoto } from '../lib/photo';
 
@@ -9,7 +9,9 @@ type CardFormProps = {
   disabled?: boolean;
 };
 
-type TextFieldKey = Exclude<keyof BusinessCard, 'photo'>;
+type TextFieldKey = Exclude<keyof BusinessCard, 'photo' | 'hidden'>;
+
+const HIDEABLE = new Set<string>(HIDEABLE_FIELDS);
 
 type FieldDef = {
   key: TextFieldKey;
@@ -64,6 +66,11 @@ export function CardForm({ value, onChange, disabled }: CardFormProps) {
     }
   };
 
+  const toggleHidden = (field: HideableField, hide: boolean) => {
+    const next = hide ? [...value.hidden, field] : value.hidden.filter((item) => item !== field);
+    onChange({ ...value, hidden: HIDEABLE_FIELDS.filter((item) => next.includes(item)) });
+  };
+
   const renderField = (field: FieldDef) => {
     const id = `card-${field.key}`;
     const copy = t.form.fields[field.key];
@@ -83,7 +90,21 @@ export function CardForm({ value, onChange, disabled }: CardFormProps) {
         key={field.key}
         className={field.full ? 'card-form__field card-form__field--full' : 'card-form__field'}
       >
-        <label htmlFor={id}>{copy.label}</label>
+        <div className="card-form__label-row">
+          <label htmlFor={id}>{copy.label}</label>
+          {HIDEABLE.has(field.key) ? (
+            <label className="card-form__hide">
+              <input
+                type="checkbox"
+                disabled={disabled}
+                checked={value.hidden.includes(field.key as HideableField)}
+                onChange={(event) => toggleHidden(field.key as HideableField, event.currentTarget.checked)}
+                aria-label={t.form.hideFieldAria(copy.label)}
+              />
+              <span aria-hidden="true">{t.form.hideField}</span>
+            </label>
+          ) : null}
+        </div>
         {field.multiline ? (
           <textarea {...common} rows={2} />
         ) : (
@@ -148,6 +169,7 @@ export function CardForm({ value, onChange, disabled }: CardFormProps) {
       ) : null}
 
       <div className="card-form__grid">{CORE_FIELDS.map(renderField)}</div>
+      <p className="form-hint">{t.form.hideHint}</p>
 
       <details className="card-form__section" open={filledSocialCount > 0}>
         <summary className="card-form__summary">

@@ -1,7 +1,8 @@
 import { useToast } from '@freeappstore/sdk/ui';
-import { downloadVCard, publicCardUrl, type BusinessCard } from '../lib/card';
+import { downloadVCard, publicCardUrl, splitPrivateFields, type BusinessCard } from '../lib/card';
 import { useI18n } from '../lib/i18n';
 import { QrCode } from '../lib/QrCode';
+import { downloadQrPng } from '../lib/qrPng';
 
 type SharePanelProps = {
   cardId: string;
@@ -19,6 +20,15 @@ export function SharePanel({ cardId, card }: SharePanelProps) {
       toast.show(t.share.copiedToast, { variant: 'success' });
     } catch {
       toast.show(t.share.copyFailedToast, { variant: 'error' });
+    }
+  };
+
+  const downloadQr = async () => {
+    try {
+      await downloadQrPng(url, card.displayName);
+      toast.show(t.share.qrDownloaded, { variant: 'success' });
+    } catch {
+      toast.show(t.share.qrDownloadFailed, { variant: 'error' });
     }
   };
 
@@ -53,8 +63,11 @@ export function SharePanel({ cardId, card }: SharePanelProps) {
         <button type="button" className="btn" onClick={() => void shareNative()}>
           {t.share.share}
         </button>
-        <button type="button" className="btn" onClick={() => downloadVCard(card, url)}>
+        <button type="button" className="btn" onClick={() => downloadVCard(splitPrivateFields(card).publicCard, url)}>
           {t.share.downloadVCard}
+        </button>
+        <button type="button" className="btn" onClick={() => void downloadQr()}>
+          {t.share.downloadQr}
         </button>
       </div>
     </section>

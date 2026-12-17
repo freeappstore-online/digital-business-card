@@ -10,9 +10,14 @@ import {
   cardFromDocument,
   cardsCollection,
   EMPTY_CARD,
+  mergePrivateFields,
   normalizeCard,
+  privateFieldsKey,
+  savesCounterKey,
+  splitPrivateFields,
   validateCard,
   viewsCounterKey,
+  type PrivateFields,
   type BusinessCard,
 } from '../lib/card';
 import { useI18n } from '../lib/i18n';
@@ -25,6 +30,7 @@ export function MyCard() {
   const [saved, setSaved] = useState<BusinessCard>(EMPTY_CARD);
   const [cardId, setCardId] = useState<string | null>(null);
   const [views, setViews] = useState<number | null>(null);
+  const [saves, setSaves] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +46,7 @@ export function MyCard() {
       setDraft(EMPTY_CARD);
       setSaved(EMPTY_CARD);
       setViews(null);
+      setSaves(null);
       setError(null);
       return;
     }
@@ -52,6 +59,7 @@ export function MyCard() {
     void (async () => {
       try {
         const { documents } = await cards.query<BusinessCard>({
+          owner: user.id,
           limit: 1,
           orderBy: 'created_at',
           order: 'desc',
@@ -60,21 +68,42 @@ export function MyCard() {
         const doc = documents[0];
         if (doc) {
           const card = cardFromDocument(doc);
-          const fields = normalizeCard(card);
+          let privateFields: PrivateFields | null = null;
+          if (card.hidden.length > 0) {
+            try {
+              privateFields = await fas.kv.get<PrivateFields>(privateFieldsKey(card.id), {
+                signal: ac.signal,
+              });
+            } catch {
+              privateFields = null;
+            }
+          }
+          if (ac.signal.aborted) return;
+          const fields = normalizeCard(mergePrivateFields(card, privateFields));
           setCardId(card.id);
           setDraft(fields);
           setSaved(fields);
           try {
-            const count = await fas.counters.get(viewsCounterKey(card.id));
-            if (!ac.signal.aborted) setViews(count);
+            const [viewCount, saveCount] = await Promise.all([
+              fas.counters.get(viewsCounterKey(card.id)),
+              fas.counters.get(savesCounterKey(card.id)).catch(() => 0),
+            ]);
+            if (!ac.signal.aborted) {
+              setViews(viewCount);
+              setSaves(saveCount);
+            }
           } catch {
-            if (!ac.signal.aborted) setViews(0);
+            if (!ac.signal.aborted) {
+              setViews(0);
+              setSaves(0);
+            }
           }
         } else {
           setCardId(null);
           setDraft(EMPTY_CARD);
           setSaved(EMPTY_CARD);
           setViews(null);
+          setSaves(null);
         }
       } catch (err) {
         if (!ac.signal.aborted) {
@@ -99,26 +128,37 @@ export function MyCard() {
 
     setSaving(true);
     setError(null);
+    // Hidden fields never go into the public-read document; they live in private KV.
+    const { publicCard, privateFields } = splitPrivateFields(next);
+    let docSaved = false;
     try {
       const cards = cardsCollection(fas);
-      if (cardId) {
-        const updated = await cards.update(cardId, next);
-        const fields = normalizeCard(cardFromDocument(updated));
-        setDraft(fields);
-        setSaved(fields);
+      let id = cardId;
+      if (id) {
+        await cards.update(id, publicCard);
       } else {
-        const created = await cards.create(next);
-        const card = cardFromDocument(created);
-        const fields = normalizeCard(card);
-        setCardId(card.id);
-        setDraft(fields);
-        setSaved(fields);
+        const created = await cards.create(publicCard);
+        id = cardFromDocument(created).id;
+        setCardId(id);
         setViews(0);
+        setSaves(0);
       }
+      docSaved = true;
+      if (next.hidden.length > 0 || Object.keys(privateFields).length > 0) {
+        await fas.kv.set(privateFieldsKey(id), privateFields);
+      } else {
+        await fas.kv.delete(privateFieldsKey(id));
+      }
+      setDraft(next);
+      setSaved(next);
       toast.show(t.myCard.savedToast, { variant: 'success' });
     } catch (err) {
       const raw = err instanceof Error ? err.message : t.myCard.saveError;
-      const message = /unknown app/i.test(raw) ? t.myCard.unknownAppError : raw;
+      const message = !docSaved
+        ? /unknown app/i.test(raw)
+          ? t.myCard.unknownAppError
+          : raw
+        : t.myCard.privateSaveError;
       setError(message);
       toast.show(message, { variant: 'error' });
     } finally {
@@ -182,7 +222,7 @@ export function MyCard() {
       <div className="my-card-layout">
         <CardForm value={draft} onChange={setDraft} disabled={loading || saving} />
         <div className="my-card-layout__side">
-          <CardPreview card={draft} views={views} />
+          <CardPreview card={draft} views={views} saves={saves} />
           {cardId && !dirty ? <SharePanel cardId={cardId} card={saved} /> : null}
           {cardId && dirty ? <p className="form-hint">{t.myCard.saveToRefresh}</p> : null}
         </div>

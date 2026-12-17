@@ -2,7 +2,9 @@
 import { expect, it } from 'vitest';
 import {
   EMPTY_CARD,
+  mergePrivateFields,
   normalizeCard,
+  splitPrivateFields,
   toVCard,
   validateCard,
 } from './card';
@@ -71,4 +73,24 @@ it('validates profile photo data URLs and embeds them in vCard', () => {
   expect(
     validateCard({ ...EMPTY_CARD, displayName: 'Alex', photo: 'javascript:alert(1)' }),
   ).toMatch(/photo/i);
+});
+
+it('keeps hidden fields out of the public document and vCard', () => {
+  const card = normalizeCard({
+    displayName: 'Alex Rivera',
+    email: 'alex@example.com',
+    phone: '+61 411 935 878',
+    hidden: ['phone', 'bogus' as never, 'email'],
+  });
+  expect(card.hidden).toEqual(['email', 'phone']);
+
+  const { publicCard, privateFields } = splitPrivateFields(card);
+  expect(publicCard.email).toBe('');
+  expect(publicCard.phone).toBe('');
+  expect(privateFields).toEqual({ email: 'alex@example.com', phone: '+61 411 935 878' });
+  expect(toVCard(publicCard)).not.toContain('alex@example.com');
+  expect(toVCard(publicCard)).not.toContain('411');
+
+  expect(mergePrivateFields(publicCard, privateFields)).toEqual(card);
+  expect(mergePrivateFields(publicCard, null)).toEqual(publicCard);
 });

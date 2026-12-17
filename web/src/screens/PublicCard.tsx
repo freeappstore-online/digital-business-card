@@ -10,6 +10,7 @@ import {
   resolveInstagramUrl,
   resolveTelegramUrl,
   resolveWhatsAppUrl,
+  savesCounterKey,
   viewsCounterKey,
   type CardDocument,
 } from '../lib/card';
@@ -91,6 +92,20 @@ export function PublicCard({ cardId }: PublicCardProps) {
       cancelled = true;
     };
   }, [card, user, authLoading]);
+
+  const saveContact = () => {
+    if (!card) return;
+    downloadVCard(card, publicCardUrl(card.id));
+    toast.show(t.publicCard.vCardDownloaded, { variant: 'success' });
+
+    // Count each browser session once. Counters need a signed-in visitor.
+    const seenKey = `fas:card-saved:${card.id}`;
+    if (!user || sessionStorage.getItem(seenKey)) return;
+    sessionStorage.setItem(seenKey, '1');
+    void fas.counters
+      .increment(savesCounterKey(card.id), 1)
+      .catch(() => sessionStorage.removeItem(seenKey));
+  };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const el = stageRef.current;
@@ -212,10 +227,7 @@ export function PublicCard({ cardId }: PublicCardProps) {
                   type="button"
                   className="btn btn--primary visitor-card__save"
                   tabIndex={flipped ? -1 : 0}
-                  onClick={() => {
-                    downloadVCard(card, url);
-                    toast.show(t.publicCard.vCardDownloaded, { variant: 'success' });
-                  }}
+                  onClick={saveContact}
                 >
                   {t.publicCard.saveContact}
                 </button>
