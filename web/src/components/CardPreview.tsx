@@ -6,6 +6,7 @@ import {
   type BusinessCard,
 } from '../lib/card';
 import { useI18n } from '../lib/i18n';
+import { CardWaves } from './CardArt';
 
 type CardPreviewProps = {
   card: BusinessCard;
@@ -33,9 +34,8 @@ export function CardPreview({ card: fullCard, views, saves }: CardPreviewProps) 
 
   return (
     <article className="card-surface" aria-label={t.preview.cardAria(card.displayName)}>
-      <div className="card-surface__glow" aria-hidden="true" />
-      <p className="card-surface__eyebrow">{t.preview.eyebrow}</p>
       <div className="card-surface__header">
+        <CardWaves />
         {card.photo ? (
           <img
             src={card.photo}

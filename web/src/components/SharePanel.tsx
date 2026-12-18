@@ -3,6 +3,7 @@ import { downloadVCard, publicCardUrl, splitPrivateFields, type BusinessCard } f
 import { useI18n } from '../lib/i18n';
 import { QrCode } from '../lib/QrCode';
 import { downloadQrPng } from '../lib/qrPng';
+import { Icon } from './Icon';
 
 type SharePanelProps = {
   cardId: string;
@@ -58,16 +59,16 @@ export function SharePanel({ cardId, card }: SharePanelProps) {
 
       <div className="share-panel__actions">
         <button type="button" className="btn btn--primary" onClick={() => void copyLink()}>
-          {t.share.copyLink}
+          <Icon name="copy" size={18} /> {t.share.copyLink}
         </button>
         <button type="button" className="btn" onClick={() => void shareNative()}>
-          {t.share.share}
+          <Icon name="share" size={18} /> {t.share.share}
         </button>
         <button type="button" className="btn" onClick={() => downloadVCard(splitPrivateFields(card).publicCard, url)}>
-          {t.share.downloadVCard}
+          <Icon name="addContact" size={18} /> {t.share.downloadVCard}
         </button>
         <button type="button" className="btn" onClick={() => void downloadQr()}>
-          {t.share.downloadQr}
+          <Icon name="qr" size={18} /> {t.share.downloadQr}
         </button>
       </div>
     </section>

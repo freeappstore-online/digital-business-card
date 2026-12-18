@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { HIDEABLE_FIELDS, type BusinessCard, type HideableField } from '../lib/card';
 import { useI18n } from '../lib/i18n';
 import { compressProfilePhoto } from '../lib/photo';
+import { Icon } from './Icon';
 
 type CardFormProps = {
   value: BusinessCard;
@@ -136,7 +137,7 @@ export function CardForm({ value, onChange, disabled }: CardFormProps) {
             accept="image/*"
             disabled={disabled || photoBusy}
             onChange={(event) => void handlePhotoChange(event)}
-            className="sr-only"
+            hidden
             aria-label={t.form.photoLabel}
           />
           <button
@@ -145,6 +146,7 @@ export function CardForm({ value, onChange, disabled }: CardFormProps) {
             disabled={disabled || photoBusy}
             onClick={() => fileInputRef.current?.click()}
           >
+            <Icon name="camera" size={18} />
             {value.photo ? t.form.changePhoto : t.form.uploadPhoto}
           </button>
           {value.photo ? (
