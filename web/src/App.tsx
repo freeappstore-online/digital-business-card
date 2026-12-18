@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
-import { type NavItem, Shell } from '@freeappstore/sdk/ui';
+import { useEffect, useRef, useState } from 'react';
+import { useTheme } from '@freeappstore/sdk/hooks';
+import { ProfilePage, SkipLink, ToastProvider, useDocumentTitle, useTextSize } from '@freeappstore/sdk/ui';
 import { fas } from './fas';
-import { LOCALE_OPTIONS, LocaleProvider, useI18n, type Locale } from './lib/i18n';
-import { About } from './screens/About';
-import { Home } from './screens/Home';
+import { Icon } from './components/Icon';
+import { MobileAppFrame } from './components/MobileAppFrame';
+import { LocaleProvider, useI18n } from './lib/i18n';
+import { CardList } from './screens/CardList';
+import { History } from './screens/History';
 import { MyCard } from './screens/MyCard';
 import { PublicCard } from './screens/PublicCard';
 
@@ -14,9 +17,19 @@ function matchPublicCard(path: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+function matchEditCard(path: string): string | null | undefined {
+  if (path === '/my/new') return null;
+  const match = /^\/my\/([^/]+)\/?$/.exec(path);
+  if (!match) return undefined;
+  return decodeURIComponent(match[1]);
+}
+
 function AppShell() {
-  const { locale, setLocale, t } = useI18n();
+  useTheme();
+  useTextSize();
+  const { t } = useI18n();
   const [path, setPath] = useState(() => window.location.pathname);
+  const scanMainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const sync = () => setPath(window.location.pathname);
@@ -25,51 +38,71 @@ function AppShell() {
   }, []);
 
   const navigate = (href: string) => {
-    window.history.pushState(null, '', href);
+    if (href === path) return;
+    window.history.pushState({ from: path }, '', href);
     setPath(window.location.pathname);
+    window.scrollTo(0, 0);
   };
 
-  const nav: NavItem[] = [
-    { label: t.nav.home, href: '/', title: t.appName },
-    { label: t.nav.myCard, href: '/my', title: `${t.nav.myCard} — ${t.appName}` },
-    { label: t.nav.about, href: '/about', title: `${t.nav.about} — ${t.appName}` },
-  ];
-
   const publicCardId = matchPublicCard(path);
+  const editCardId = matchEditCard(path);
+  const onProfile = path === '/profile';
+  const returnToList = () => {
+    if (window.history.state?.from === '/history' || window.history.state?.from === '/') {
+      window.history.back();
+    } else {
+      navigate('/');
+    }
+  };
+
+  const title =
+    editCardId === null
+      ? t.myCard.createTitle
+      : editCardId
+        ? t.myCard.title
+        : onProfile
+          ? t.nav.profile
+          : path === '/history'
+            ? t.history.title
+            : t.cards.title;
+
+  useDocumentTitle(`${title} — ${t.appName}`);
+
+  if (publicCardId) {
+    return (
+      <ToastProvider>
+        <SkipLink mainRef={scanMainRef} />
+        <main id="main" ref={scanMainRef} tabIndex={-1} className="scan-shell">
+          <PublicCard key={publicCardId} cardId={publicCardId} onNavigate={navigate} onBack={returnToList} />
+        </main>
+      </ToastProvider>
+    );
+  }
+
+  const hideTabs = editCardId !== undefined || onProfile;
 
   return (
-    <Shell
-      app={fas}
-      appName={t.appName}
-      nav={nav}
+    <MobileAppFrame
+      path={path}
+      title={title}
+      hideTabs={hideTabs}
       onNavigate={navigate}
-      headerActions={
-        <select
-          className="lang-select"
-          value={locale}
-          onChange={(event) => setLocale(event.currentTarget.value as Locale)}
-          aria-label={t.langSelectAria}
-        >
-          {LOCALE_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      }
     >
-      <div className="mx-auto w-full max-w-3xl p-4 sm:p-8">
-        {publicCardId ? (
-          <PublicCard cardId={publicCardId} />
-        ) : path === '/my' ? (
-          <MyCard />
-        ) : path === '/about' ? (
-          <About />
-        ) : (
-          <Home onNavigate={navigate} />
-        )}
-      </div>
-    </Shell>
+      {onProfile ? (
+        <div className="app-screen app-screen--profile">
+          <button type="button" className="stack-back" onClick={returnToList}>
+            <Icon name="back" /> {t.publicCard.back}
+          </button>
+          <ProfilePage app={fas} appName={t.appName} about={<p>{t.profileAbout}</p>} />
+        </div>
+      ) : editCardId !== undefined ? (
+        <MyCard cardId={editCardId} onNavigate={navigate} />
+      ) : path === '/history' ? (
+        <History onNavigate={navigate} />
+      ) : (
+        <CardList onNavigate={navigate} />
+      )}
+    </MobileAppFrame>
   );
 }
 
