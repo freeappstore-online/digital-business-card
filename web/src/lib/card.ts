@@ -152,6 +152,36 @@ export function mergePrivateFields(card: BusinessCard, privateFields: PrivateFie
   return merged;
 }
 
+/** Copy an owner's card without reusing its id, counters or private storage key. */
+export async function duplicateCard(app: FreeAppStore, source: CardDocument, suffix: string) {
+  const cards = cardsCollection(app);
+  const original = normalizeCard(source);
+  const name = original.displayName.slice(0, MAX_FIELD - suffix.length).trimEnd();
+  original.displayName = `${name}${suffix}`;
+  const hiddenValues = original.hidden.length
+    ? await app.kv.get<PrivateFields>(privateFieldsKey(source.id))
+    : null;
+  if (original.hidden.length && !hiddenValues) throw new Error('Private fields unavailable');
+
+  const { publicCard, privateFields } = splitPrivateFields(mergePrivateFields(original, hiddenValues));
+  const created = await cards.create(publicCard);
+  const card = { ...publicCard, id: created.id };
+  if (original.hidden.length) {
+    try {
+      await app.kv.set(privateFieldsKey(card.id), privateFields);
+    } catch (error) {
+      // The two stores are not transactional. Only roll back the new document.
+      try {
+        await cards.delete(card.id);
+      } catch {
+        return { card, privateSaveFailed: true };
+      }
+      throw error;
+    }
+  }
+  return { card, privateSaveFailed: false };
+}
+
 export function resolveInstagramUrl(value: string): string | null {
   if (!value) return null;
   if (value.includes('://')) return isHttpUrl(value) ? value : null;

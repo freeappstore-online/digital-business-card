@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '@freeappstore/sdk/hooks';
 import { Spinner, useToast } from '@freeappstore/sdk/ui';
 import { CardArt, CardWaves } from '../components/CardArt';
@@ -8,13 +8,61 @@ import { fas } from '../fas';
 import {
   cardFromDocument,
   cardsCollection,
+  duplicateCard,
+  publicCardPath,
+  publicCardUrl,
   type CardDocument,
 } from '../lib/card';
 import { useI18n } from '../lib/i18n';
+import { QrCode } from '../lib/QrCode';
 
 type CardListProps = {
   onNavigate: (href: string) => void;
 };
+
+function CardQrDialog({ card, copyFailed, onDismiss }: {
+  card: CardDocument;
+  copyFailed: boolean;
+  onDismiss: () => void;
+}) {
+  const { t } = useI18n();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const link = useRef<HTMLInputElement>(null);
+  const url = publicCardUrl(card.id);
+  const label = t.share.qrAlt(card.displayName);
+
+  useLayoutEffect(() => {
+    const modal = dialog.current!;
+    modal.showModal();
+    if (copyFailed) link.current?.focus();
+    return () => modal.close();
+  }, [copyFailed]);
+
+  return (
+    <dialog ref={dialog} className="card-qr" aria-label={label} onCancel={onDismiss}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onDismiss();
+        }
+      }}
+      onClick={(event) => { if (event.target === event.currentTarget) onDismiss(); }}>
+      <div className="card-qr__content" data-card-theme={card.theme}>
+        <div className="card-qr__header">
+          <CardWaves />
+          <h2>{card.displayName}</h2>
+          <button type="button" aria-label={t.cards.close} onClick={onDismiss}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <QrCode value={url} label={label} className="card-qr__code" />
+        {copyFailed && <p role="alert">{t.share.copyFailedToast}</p>}
+        <input ref={link} readOnly value={url} aria-label={t.share.copyLink}
+          onFocus={(event) => event.currentTarget.select()} />
+      </div>
+    </dialog>
+  );
+}
 
 export function CardList({ onNavigate }: CardListProps) {
   const { user, loading: authLoading } = useAuth(fas);
@@ -25,6 +73,8 @@ export function CardList({ onNavigate }: CardListProps) {
   const [error, setError] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [qr, setQr] = useState<{ card: CardDocument; copyFailed: boolean } | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -73,6 +123,34 @@ export function CardList({ onNavigate }: CardListProps) {
       toast.show(message, { variant: 'error' });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const copyLink = async (card: CardDocument) => {
+    setMenuId(null);
+    try {
+      await navigator.clipboard.writeText(publicCardUrl(card.id));
+      toast.show(t.share.copiedToast, { variant: 'success' });
+    } catch {
+      setQr({ card, copyFailed: true });
+    }
+  };
+
+  const duplicate = async (source: CardDocument) => {
+    setMenuId(null);
+    setDuplicatingId(source.id);
+    try {
+      const { card, privateSaveFailed } = await duplicateCard(fas, source, t.cards.copySuffix);
+      setCards((current) => [card, ...current.filter((item) => item.id !== card.id)]);
+      if (privateSaveFailed) {
+        toast.show(t.myCard.privateSaveError, { variant: 'error' });
+      } else {
+        toast.show(t.cards.duplicatedToast, { variant: 'success' });
+      }
+    } catch {
+      toast.show(t.cards.duplicateError, { variant: 'error' });
+    } finally {
+      setDuplicatingId(null);
     }
   };
 
@@ -125,8 +203,11 @@ export function CardList({ onNavigate }: CardListProps) {
             const open = menuId === card.id;
             const edit = () => onNavigate(`/my/${encodeURIComponent(card.id)}`);
             return (
-              <li key={card.id} className="wallet-card" data-card-theme={card.theme} onKeyDown={(event) => {
-                if (event.key === 'Escape') setMenuId(null);
+              <li key={card.id} className="wallet-card" data-card-theme={card.theme} aria-label={card.displayName} onKeyDown={(event) => {
+                if (event.key === 'Escape' && open) {
+                  setMenuId(null);
+                  event.currentTarget.querySelector<HTMLButtonElement>('.wallet-card__more')?.focus();
+                }
               }}>
                 <CardWaves />
                 <button type="button" className="wallet-card__identity" onClick={edit}
@@ -142,16 +223,28 @@ export function CardList({ onNavigate }: CardListProps) {
                     <span className="app-list__title">{card.displayName || t.preview.fallbackName}</span>
                     {roleLine ? <span className="app-list__subtitle">{roleLine}</span> : null}
                   </span>
-                  <Icon name="edit" size={18} />
+                </button>
+                <button type="button" className="wallet-card__more" aria-expanded={open}
+                  aria-label={`${t.cards.moreActions}: ${card.displayName}`}
+                  onClick={() => setMenuId(open ? null : card.id)}>
+                  <Icon name="more" />
                 </button>
                 <div className="wallet-card__actions">
-                  <button type="button" onClick={() => onNavigate(`/c/${encodeURIComponent(card.id)}`)}>
-                    <Icon name="open" size={17} /> {t.cards.openPublic}
+                  <button type="button" onClick={() => onNavigate(publicCardPath(card.id))}>
+                    <Icon name="open" /> {t.cards.openPublic}
                   </button>
-                  <button type="button" aria-expanded={open}
-                    aria-label={`${t.cards.moreActions}: ${card.displayName}`}
-                    onClick={() => setMenuId(open ? null : card.id)}>
-                    <Icon name="more" />
+                  <button type="button" onClick={() => void copyLink(card)}>
+                    <Icon name="link" /> {t.share.copyLink}
+                  </button>
+                  <button type="button" aria-haspopup="dialog" onClick={() => {
+                    setMenuId(null);
+                    setQr({ card, copyFailed: false });
+                  }}>
+                    <Icon name="qr" /> {t.cards.qrAction}
+                  </button>
+                  <button type="button" disabled={duplicatingId !== null || deletingId === card.id}
+                    aria-busy={duplicatingId === card.id} onClick={() => void duplicate(card)}>
+                    {duplicatingId === card.id ? <Spinner /> : <Icon name="copy" />} {t.cards.duplicate}
                   </button>
                 </div>
                 {open ? (
@@ -159,7 +252,7 @@ export function CardList({ onNavigate }: CardListProps) {
                     <button type="button" onClick={edit}>
                       <Icon name="edit" size={17} /> {t.cards.edit}
                     </button>
-                    <button type="button" disabled={deletingId === card.id} onClick={() => void removeCard(card.id)}>
+                    <button type="button" disabled={deletingId === card.id || duplicatingId === card.id} onClick={() => void removeCard(card.id)}>
                       <Icon name="trash" size={17} /> {t.cards.delete}
                     </button>
                   </div>
@@ -170,6 +263,7 @@ export function CardList({ onNavigate }: CardListProps) {
         </ul>
       ) : null}
       {!loading && newCard}
+      {qr && <CardQrDialog {...qr} onDismiss={() => setQr(null)} />}
     </div>
   );
 }
