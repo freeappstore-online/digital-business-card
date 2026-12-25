@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CardArt } from '../components/CardArt';
 import { Icon } from '../components/Icon';
-import { clearHistory, listHistory, removeHistoryEntry } from '../lib/history';
+import { clearHistory, filterHistory, listHistory, removeHistoryEntry } from '../lib/history';
 import { useI18n } from '../lib/i18n';
 
 type HistoryProps = {
@@ -11,8 +11,10 @@ type HistoryProps = {
 export function History({ onNavigate }: HistoryProps) {
   const { t, locale } = useI18n();
   const [entries, setEntries] = useState(listHistory);
+  const [query, setQuery] = useState('');
 
   const refresh = () => setEntries(listHistory());
+  const filtered = filterHistory(entries, query);
 
   const formatWhen = (value: number) => {
     try {
@@ -41,14 +43,45 @@ export function History({ onNavigate }: HistoryProps) {
         <p className="app-lead">{t.history.description}</p>
         <button type="button" className="clear-history" onClick={() => {
           clearHistory();
+          setQuery('');
           refresh();
         }}>
           {t.history.clear}
         </button>
       </div>
 
+      <div className="history-search">
+        <label htmlFor="history-search" className="sr-only">
+          {t.history.searchLabel}
+        </label>
+        <Icon name="search" size={18} />
+        <input
+          id="history-search"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          placeholder={t.history.searchPlaceholder}
+          autoComplete="off"
+        />
+        {query ? (
+          <button
+            type="button"
+            className="history-search__clear"
+            aria-label={t.history.clearSearch}
+            onClick={() => setQuery('')}
+          >
+            <Icon name="close" size={16} />
+          </button>
+        ) : null}
+      </div>
+
+      {filtered.length === 0 ? (
+        <p role="status" className="history-empty-search">
+          {t.history.noMatches}
+        </p>
+      ) : (
       <ul className="app-list">
-          {entries.map((entry) => {
+          {filtered.map((entry) => {
             const roleLine = [entry.headline, entry.company].filter(Boolean).join(' · ');
             return (
               <li key={`${entry.id}-${entry.viewedAt}`} className="app-list__row">
@@ -86,6 +119,7 @@ export function History({ onNavigate }: HistoryProps) {
             );
           })}
       </ul>
+      )}
     </div>
   );
 }

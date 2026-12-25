@@ -345,6 +345,61 @@ svg { flex: none; }
     min-height: 44px;
   }
 
+  .history-search {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.85rem;
+    padding: 0 0.35rem 0 0.85rem;
+    min-height: 46px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: var(--muted);
+    box-shadow: var(--shadow);
+  }
+
+  .history-search:focus-within {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .history-search input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    outline: none;
+  }
+
+  .history-search input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+
+  .history-search__clear {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .history-empty-search {
+    margin: 1.5rem 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
   .app-lead {
     margin: 0;
     color: var(--muted);

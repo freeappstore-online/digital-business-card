@@ -19,6 +19,7 @@ const paths = {
   share: 'M12 15V2m-5 5 5-5 5 5M5 10H4v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10h-1',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   camera: 'M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-3.5-3.5',
 };
 
 export function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: number }) {

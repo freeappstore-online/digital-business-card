@@ -78,3 +78,13 @@ export function clearHistory(): void {
 export function removeHistoryEntry(id: string): void {
   writeRaw(readRaw().filter((item) => item.id !== id));
 }
+
+export function filterHistory(entries: HistoryEntry[], query: string): HistoryEntry[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return entries;
+  return entries.filter(
+    (entry) =>
+      entry.displayName.toLowerCase().includes(needle) ||
+      entry.company.toLowerCase().includes(needle),
+  );
+}
