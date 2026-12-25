@@ -17,6 +17,10 @@ export const HIDEABLE_FIELDS = [
 
 export type HideableField = (typeof HIDEABLE_FIELDS)[number];
 
+export const CARD_THEMES = ['blue', 'teal', 'violet', 'sunset', 'slate'] as const;
+
+export type CardTheme = (typeof CARD_THEMES)[number];
+
 export type BusinessCard = {
   displayName: string;
   headline: string;
@@ -34,6 +38,8 @@ export type BusinessCard = {
   whatsapp: string;
   wechat: string;
   telegram: string;
+  /** Visual color theme preset for the card banner and wallet tile. */
+  theme: CardTheme;
   /** Fields hidden from the public card. Their values are never stored in the public document. */
   hidden: HideableField[];
 };
@@ -57,6 +63,7 @@ export const EMPTY_CARD: BusinessCard = {
   whatsapp: '',
   wechat: '',
   telegram: '',
+  theme: 'blue',
   hidden: [],
 };
 
@@ -108,6 +115,7 @@ export function normalizeCard(input: Partial<BusinessCard>): BusinessCard {
     whatsapp: trim(input.whatsapp, 200),
     wechat: trim(input.wechat, 64),
     telegram: trim(input.telegram, 200),
+    theme: CARD_THEMES.find((theme) => theme === input.theme) ?? EMPTY_CARD.theme,
     hidden: normalizeHidden(input.hidden),
   };
 }

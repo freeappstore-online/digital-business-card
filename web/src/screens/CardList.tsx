@@ -125,7 +125,7 @@ export function CardList({ onNavigate }: CardListProps) {
             const open = menuId === card.id;
             const edit = () => onNavigate(`/my/${encodeURIComponent(card.id)}`);
             return (
-              <li key={card.id} className="wallet-card" onKeyDown={(event) => {
+              <li key={card.id} className="wallet-card" data-card-theme={card.theme} onKeyDown={(event) => {
                 if (event.key === 'Escape') setMenuId(null);
               }}>
                 <CardWaves />

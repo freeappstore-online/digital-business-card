@@ -1,7 +1,13 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { HIDEABLE_FIELDS, type BusinessCard, type HideableField } from '../lib/card';
+import {
+  CARD_THEMES,
+  HIDEABLE_FIELDS,
+  type BusinessCard,
+  type HideableField,
+} from '../lib/card';
 import { useI18n } from '../lib/i18n';
 import { compressProfilePhoto } from '../lib/photo';
+import { CardWaves } from './CardArt';
 import { Icon } from './Icon';
 
 type CardFormProps = {
@@ -10,7 +16,7 @@ type CardFormProps = {
   disabled?: boolean;
 };
 
-type TextFieldKey = Exclude<keyof BusinessCard, 'photo' | 'hidden'>;
+type TextFieldKey = Exclude<keyof BusinessCard, 'photo' | 'hidden' | 'theme'>;
 
 const HIDEABLE = new Set<string>(HIDEABLE_FIELDS);
 
@@ -117,7 +123,7 @@ export function CardForm({ value, onChange, disabled }: CardFormProps) {
 
   return (
     <div className="card-form">
-      <div className="photo-picker">
+      <div className="photo-picker" data-card-theme={value.theme}>
         {value.photo ? (
           <img
             src={value.photo}
@@ -169,6 +175,30 @@ export function CardForm({ value, onChange, disabled }: CardFormProps) {
           {photoError}
         </p>
       ) : null}
+
+      <fieldset className="theme-picker" disabled={disabled}>
+        <legend className="theme-picker__label">
+          {t.form.themeLabel}
+          <span aria-hidden="true">{t.form.themes[value.theme]}</span>
+        </legend>
+        <div className="theme-picker__swatches">
+          {CARD_THEMES.map((theme) => (
+            <label key={theme} className="theme-option" data-card-theme={theme} title={t.form.themes[theme]}>
+              <input
+                type="radio"
+                name="theme"
+                value={theme}
+                checked={value.theme === theme}
+                onChange={() => onChange({ ...value, theme })}
+              />
+              <span className="theme-swatch">
+                <CardWaves />
+                <span className="sr-only">{t.form.themes[theme]}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <div className="card-form__grid">{CORE_FIELDS.map(renderField)}</div>
       <p className="form-hint">{t.form.hideHint}</p>

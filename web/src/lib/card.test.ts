@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { expect, it } from 'vitest';
 import {
+  CARD_THEMES,
   EMPTY_CARD,
+  cardFromDocument,
   mergePrivateFields,
   normalizeCard,
   splitPrivateFields,
@@ -93,4 +95,18 @@ it('keeps hidden fields out of the public document and vCard', () => {
 
   expect(mergePrivateFields(publicCard, privateFields)).toEqual(card);
   expect(mergePrivateFields(publicCard, null)).toEqual(publicCard);
+});
+
+it.each(CARD_THEMES)('preserves the %s theme on the public card and in the editor', (theme) => {
+  const draft = normalizeCard({ displayName: 'Alex', theme, phone: '5550100', hidden: ['phone'] });
+  const { publicCard, privateFields } = splitPrivateFields(draft);
+  const loaded = cardFromDocument({ id: 'work', ...publicCard });
+  expect(loaded.theme).toBe(theme);
+  expect(loaded.phone).toBe('');
+  expect(mergePrivateFields(loaded, privateFields)).toEqual({ id: 'work', ...draft });
+});
+
+it('uses blue for older cards and unknown themes', () => {
+  expect(cardFromDocument({ id: 'old' }).theme).toBe('blue');
+  expect(cardFromDocument({ id: 'unknown', theme: 'invalid' }).theme).toBe('blue');
 });

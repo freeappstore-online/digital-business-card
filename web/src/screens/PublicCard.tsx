@@ -223,6 +223,7 @@ export function PublicCard({ cardId, onNavigate, onBack }: PublicCardProps) {
         <div className={flipped ? 'card-3d-flipper card-3d-flipper--flipped' : 'card-3d-flipper'}>
             <article
               className="visitor-card card-3d-face card-3d-face--front"
+              data-card-theme={card.theme}
               aria-label={t.preview.cardAria(card.displayName)}
               aria-hidden={flipped}
               inert={flipped}

@@ -33,7 +33,11 @@ export function CardPreview({ card: fullCard, views, saves }: CardPreviewProps) 
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (
-    <article className="card-surface" aria-label={t.preview.cardAria(card.displayName)}>
+    <article
+      className="card-surface"
+      data-card-theme={card.theme}
+      aria-label={t.preview.cardAria(card.displayName)}
+    >
       <div className="card-surface__header">
         <CardWaves />
         {card.photo ? (
